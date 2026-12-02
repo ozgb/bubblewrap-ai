@@ -18,7 +18,7 @@ func main() {
 	// argv[0]; name the client after whichever one was invoked so its
 	// errors are not reported under the other's name.
 	prog := filepath.Base(os.Args[0])
-	if prog == "bwai-outside" || prog == "git-safe" || prog == "gh-safe" || prog == "bwai-gpg" {
+	if prog == "bwai-outside" || prog == "git-safe" || prog == "gh-safe" || prog == "gh-release" || prog == "bwai-gpg" {
 		outsideProg = prog
 	}
 	// argv[0] dispatch: when bwai is invoked as `bwai-outside` from
@@ -37,6 +37,9 @@ func main() {
 	}
 	if prog == "gh-safe" {
 		os.Exit(runGhSafeClient(os.Args[1:]))
+	}
+	if prog == "gh-release" {
+		os.Exit(runGhReleaseClient(os.Args[1:]))
 	}
 	// `bwai-gpg` is git's signing program inside the sandbox; it forwards
 	// the buffer to the host's `bwai git-sign`.
@@ -60,6 +63,8 @@ func main() {
 			os.Exit(runGitSafe(os.Args[2:]))
 		case "gh-safe":
 			os.Exit(runGhSafe(os.Args[2:]))
+		case "gh-release":
+			os.Exit(runGhRelease(os.Args[2:]))
 		case "git-sign":
 			os.Exit(runGitSign(os.Args[2:]))
 		case "trust":
@@ -346,6 +351,7 @@ func runSandbox() int {
 			"--ro-bind", helper, "/run/bwai/bin/bwai-outside",
 			"--ro-bind", helper, "/run/bwai/bin/git-safe",
 			"--ro-bind", helper, "/run/bwai/bin/gh-safe",
+			"--ro-bind", helper, "/run/bwai/bin/gh-release",
 			"--ro-bind", helper, "/run/bwai/bin/bwai-gpg",
 			"--ro-bind", filepath.Join(broker.TmpDir(), "CLAUDE.md"), "/run/bwai/CLAUDE.md",
 			"--ro-bind", filepath.Join(broker.TmpDir(), "bwai.ts"), "/run/bwai/bwai.ts",
@@ -750,6 +756,14 @@ gh-safe -R owner/repo unblock 63 12
 gh-safe -R owner/repo sub-issues 63
 gh-safe -R owner/repo add-sub 63 70        # #70 becomes a sub-issue of #63
 gh-safe -R owner/repo remove-sub 63 70
+` + "```" + `
+
+Release assets have ` + "`gh-release`" + `, append-only: it creates the release if
+needed and adds files to it, and never replaces, edits or deletes anything.
+Files must be regular files inside the project, not symlinks:
+
+` + "```sh" + `
+gh-release -R owner/repo add <tag> [--by-hash] [--target <sha>] <file>...
 ` + "```" + `
 
 Run directly (do *not* prefix with ` + "`bwai-outside`" + `) for ordinary work —

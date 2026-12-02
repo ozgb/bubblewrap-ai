@@ -47,6 +47,11 @@ func TestHostArgv(t *testing.T) {
 			want: []string{self, "gh-safe", "-R", "o/r", "blocked-by", "63"},
 		},
 		{
+			name: "gh-release resolves to the broker's own binary",
+			in:   []string{"gh-release", "-R", "o/r", "add", "v1", "a.bin"},
+			want: []string{self, "gh-release", "-R", "o/r", "add", "v1", "a.bin"},
+		},
+		{
 			name: "git-sign resolves to the broker's own binary",
 			in:   []string{"git-sign"},
 			want: []string{self, "git-sign"},

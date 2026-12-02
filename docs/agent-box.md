@@ -80,7 +80,8 @@ the agent's to write — so every repository's policy goes in its
       { "match": ["git-safe", "push", "**"],     "action": "auto_allow" },
       { "match": ["git-safe", "push-tag", "**"], "action": "auto_allow" },
       { "match": ["git-safe", "**"],             "action": "auto_deny" },
-      { "match": ["gh-safe", "-R", "you/project", "**"], "action": "auto_allow" }
+      { "match": ["gh-safe", "-R", "you/project", "**"], "action": "auto_allow" },
+      { "match": ["gh-release", "-R", "you/project", "**"], "action": "auto_allow" }
     ]
   }
 }

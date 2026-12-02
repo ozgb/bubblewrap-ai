@@ -569,6 +569,49 @@ The trailing `**` is only ever a subcommand and its issue numbers. New
 `gh api`-only operations belong in `ghSafeOps`, under the same constraint:
 fixed method and endpoint, numeric arguments only.
 
+### Release assets (`gh-release`)
+
+`gh release upload` takes `--clobber` and `gh release create` takes free
+flags, and rules match whole tokens, so neither can be pinned to "add,
+never change". `gh-release` is a separate persona with one closed command,
+`-R owner/repo add <tag> [--by-hash] [--target <sha>] <file>...`. It creates
+the release if missing (title = tag, no notes, not latest), lists the
+release's assets itself, refuses any name already present, and uploads
+without `--clobber`; GitHub's own duplicate-name refusal covers a race with
+another upload.
+
+It is the first wrapper that publishes file contents, so the files get the
+same treatment as "Path arguments confined", done in the wrapper because
+the broker cannot tell which arguments are files: each path resolves
+against `BWAI_REQUEST_CWD`, is opened with `O_NOFOLLOW`, must be a regular
+file, and the descriptor's real path (`/proc/self/fd/N`) must lie in
+`BWAI_ALLOWED_ROOTS`. The open descriptor is copied into a private staging
+directory under the broker's host-only state, hashed on the way, and the
+copy is what is uploaded, so neither a swapped path nor an in-place rewrite
+changes what is published.
+
+It is not a `gh-safe` subcommand so that an existing
+`["gh-safe", "-R", "owner/repo", "**"]` rule does not start publishing files
+on upgrade:
+
+```json
+{ "match": ["gh-release", "-R", "owner/repo", "**"], "action": "auto_allow" }
+```
+
+The tag is any name matching `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`; a rule
+cannot pin a prefix, and since nothing is ever replaced the worst case is
+clutter. `auto_allow` is not rate limited, and a sparse file costs the
+agent nothing but the host its full apparent size on disk and upload, so a
+call takes at most 50 files, each under 2 GiB and 4 GiB in all, sized from
+the open descriptors before anything is copied (a file that grows while
+being read is refused). Calls take an exclusive lock on the staging
+directory, so they run one at a time, and a call is refused unless the
+staging filesystem keeps 1 GiB free after it.
+
+A release that exists only as a draft is refused: the by-tag endpoint
+does not see drafts, so creating would publish a second release with the
+same tag.
+
 ```
 $ bwai broker check git-safe push     # AUTO_ALLOW, rules[0]
 $ bwai broker check git push --force  # AUTO_DENY (implicit — no rule)

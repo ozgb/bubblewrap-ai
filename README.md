@@ -438,6 +438,22 @@ gh-safe -R owner/repo blocked-by 63      # also: block N BLOCKER, unblock N BLOC
 { "match": ["gh-safe", "-R", "owner/repo", "**"], "action": "auto_allow" }
 ```
 
+### Release assets (`gh-release`)
+
+Raw `gh release upload` allows `--clobber`, and `gh release create` takes free flags, so no rule over either can mean "add, never change". `gh-release` is another persona, with one closed command:
+
+```sh
+gh-release -R owner/repo add <tag> [--by-hash] [--target <sha>] <file>...
+```
+
+It creates the release `<tag>` if it does not exist (titled `<tag>`, no notes, not marked latest; its tag at `--target`, else the default branch's head), then uploads each file as a new asset, named after the file or, with `--by-hash`, after the sha256 of its contents. It **cannot** replace, edit or delete an asset or a release, make a draft, or set notes or a title: an asset name that already exists is refused and `--clobber` is never passed. Files are read on the host, so each must be a regular file inside the project roots after resolving symlinks, and not itself a symlink; it is opened once and published from a private copy, so it cannot be swapped between the check and the upload. Because every byte is copied to host disk and uploaded, and `auto_allow` is not rate limited, a call takes at most 50 files, each under 2 GiB and 4 GiB in all, only one call runs at a time, and it refuses to stage without 1 GiB to spare. A tag that only has a draft release is refused rather than published beside it. Any tag matching `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$` is accepted, so the worst an agent can do is clutter the repository with releases.
+
+It is its own persona, not a `gh-safe` subcommand, so an existing `gh-safe` rule does not grant it. Publishing files takes its own rule:
+
+```json
+{ "match": ["gh-release", "-R", "owner/repo", "**"], "action": "auto_allow" }
+```
+
 ### Signed commits (`git-sign`)
 
 The agent commits with plain `git commit`, and the commit is signed with the host's key. Inside the sandbox, bwai sets git's `gpg.program` and `gpg.ssh.program` to `bwai-gpg` (through `GIT_CONFIG_*` environment config, which outranks every config file). `bwai-gpg` forwards the buffer git wants signed to the broker as `["git-sign"]`; on the host, `bwai git-sign` checks that the buffer is a commit object and signs it with the key, format and program from the host's own git config. The key the sandbox's git names is ignored.

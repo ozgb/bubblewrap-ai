@@ -609,6 +609,14 @@ func (b *Broker) execAndStream(enc *json.Encoder, req brokerRequest, matchIdx in
 			allowedRootsEnv+"="+strings.Join(b.resolvedRoots(), "\n"),
 		)
 	}
+	// gh-release reads the files it publishes, so it needs the same
+	// confinement. Always set: unset would mean "trusted, run by hand".
+	if len(req.Argv) > 0 && req.Argv[0] == "gh-release" {
+		cmd.Env = append(cmd.Env,
+			requestCwdEnv+"="+req.Cwd,
+			allowedRootsEnv+"="+strings.Join(b.resolvedRoots(), "\n"),
+		)
+	}
 
 	// Acquire pipes before Start; Wait closes them so readers must
 	// drain to EOF before Wait returns.
@@ -726,7 +734,7 @@ func hostArgv(argv []string) []string {
 }
 
 // hostSubcommands are the argv[0] names hostArgv resolves to this binary.
-var hostSubcommands = map[string]bool{"git-safe": true, "gh-safe": true, "git-sign": true}
+var hostSubcommands = map[string]bool{"git-safe": true, "gh-safe": true, "gh-release": true, "git-sign": true}
 
 // resolveCwd checks that a request cwd lies inside the project or one of
 // the extra roots, after resolving symlinks — the agent can plant a link
